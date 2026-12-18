@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Q3 Shadow DOM fixture</title></head>
+<body>
+<!-- main-application#app-root -> CLOSED shadow -> payment-gateway -> OPEN shadow -> iframe -> button -->
+<main-application id="app-root"></main-application>
+<script>
+  // every id/uuid is regenerated on each page load
+  const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+    return (c === 'x' ? r : (r & 3) | 8).toString(16);
+  });
+
+  class PaymentGateway extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: 'open' });
+      const iframe = document.createElement('iframe');
+      iframe.id = 'frame-' + uuid().slice(0, 8);
+      iframe.title = 'ledger';
+      iframe.srcdoc =
+        '<button class="action-trigger" id="btn-' + uuid().slice(0, 8) + '" data-qa="' + uuid() + '"' +
+        ' onclick="document.getElementById(\'out\').textContent=\'AUTHORIZED\'; parent.__authorized=(parent.__authorized||0)+1">' +
+        'Authorize Ledger</button><p id="out" role="status"></p>';
+      root.appendChild(iframe);
+    }
+  }
+  class MainApplication extends HTMLElement {
+    #root;                                             // reference is private: only this class can reach it
+    connectedCallback() {
+      this.#root = this.attachShadow({ mode: 'closed' });   // el.shadowRoot will be null for outsiders
+      this.#root.innerHTML = '<payment-gateway class="secure-module"></payment-gateway>';
+    }
+  }
+  customElements.define('payment-gateway', PaymentGateway);
+  customElements.define('main-application', MainApplication);
+</script>
+</body></html>
